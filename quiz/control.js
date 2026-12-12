@@ -1,9 +1,9 @@
 (() => {
   'use strict';
-  const $=id=>document.getElementById(id); let state=null, token='', busy=false, editing=null, lastRevision=-1, voteLoaded=false, fansLoaded=false, playersLoaded=false, teamsLoaded=false, teamsSignature='', librarySignature='', tournamentLoaded=false;
+  const $=id=>document.getElementById(id); let state=null, token='', busy=false, editing=null, lastRevision=-1, voteLoaded=false, fansLoaded=false, playersLoaded=false, teamsLoaded=false, teamsSignature='', librarySignature='';
   const toast=(text,error=false)=>{ $('message').textContent=text; $('message').classList.toggle('error',error); };
   function render(s){
-    state=s; $('tournamentStatus').textContent=s.display==='tournament'?'Таблица в эфире':'Таблица скрыта'; if(!voteLoaded) loadVote(s.vote || {players:[],winner:-1}); $('voteStatus').textContent=({vote:'В эфире: голосование',winner:'В эфире: победитель',quiz:'В эфире: квиз',team1:'В эфире: состав команды 1',team2:'В эфире: состав команды 2',fans:'В эфире: болельщики',player:'В эфире: игрок',none:'Графика скрыта'})[s.display || (s.visible?'quiz':'none')]; const q=s.questions[s.index]; $('questionTitle').textContent=q?.title || 'Добавьте первый вопрос'; $('position').textContent=q ? `${s.index+1} / ${s.questions.length}`:'0 / 0';
+    state=s; $('matchStatus').textContent=s.display==='match'?'Карточка матча в эфире':'Карточка матча скрыта'; if(!voteLoaded) loadVote(s.vote || {players:[],winner:-1}); $('voteStatus').textContent=({vote:'В эфире: голосование',winner:'В эфире: победитель',quiz:'В эфире: квиз',team1:'В эфире: состав команды 1',team2:'В эфире: состав команды 2',fans:'В эфире: болельщики',player:'В эфире: игрок',match:'В эфире: карточка матча',none:'Графика скрыта'})[s.display || (s.visible?'quiz':'none')]; const q=s.questions[s.index]; $('questionTitle').textContent=q?.title || 'Добавьте первый вопрос'; $('position').textContent=q ? `${s.index+1} / ${s.questions.length}`:'0 / 0';
     $('answers').replaceChildren();
     if(q) q.options.forEach((text,i)=>{ const button=document.createElement('button'); button.type='button'; button.className='answer';
       button.textContent=`${i+1}. ${text}`; if(i===s.selected) button.classList.add('selected'); if(s.revealed && i===q.correct) button.classList.add('correct'); if(s.revealed && i===s.selected && i!==q.correct) button.classList.add('wrong');
@@ -14,10 +14,20 @@
     $('reveal').disabled=!q || s.revealed || busy;
     $('airStatus').textContent=s.visible?'КВИЗ В ЭФИРЕ':'СКРЫТО В ЭФИРЕ'; $('airStatus').classList.toggle('on',s.visible); $('toggle').textContent=s.visible?'Скрыть из эфира':'Показать в эфире';
     if(s.teams){
-      const sig=JSON.stringify(s.teams);
       for(let i=1;i<=2;i++) $('showTeam'+i).textContent='Команда '+i+' · '+s.teams['team'+i].name;
     }
-    const libSig=JSON.stringify(s.team_library||[]);if(libSig!==librarySignature){const playerSelect=$('playerSelect'), oldPlayer=playerSelect.value;playerSelect.replaceChildren(new Option('Выберите игрока',''));(s.team_library||[]).forEach(team=>{const group=document.createElement('optgroup');group.label=team.name;team.players.forEach((p,i)=>group.append(new Option(`#${p.number} · ${p.name} · ${p.position}`,team.id+':'+i)));playerSelect.append(group);});playerSelect.value=oldPlayer;for(let i=1;i<=2;i++){const el=$('matchTeam'+i),old=el.value;el.replaceChildren(new Option('Выберите команду',''));(s.team_library||[]).forEach(t=>el.add(new Option(t.name,t.id)));const match=(s.team_library||[]).find(t=>t.name===s.teams['team'+i].name);el.value=(s.team_library||[]).some(t=>t.id===old)?old:(match?.id||'');}librarySignature=libSig;updatePlayerPreview();}
+    const library=s.team_library||[], libSig=JSON.stringify(library);
+    if(libSig!==librarySignature){
+      for(let i=1;i<=2;i++){
+        const el=$('matchTeam'+i),old=el.value;
+        el.replaceChildren(new Option('Выберите команду',''));
+        library.forEach(t=>el.add(new Option(t.name,t.id)));
+        const match=library.find(t=>t.name===s.teams['team'+i].name);
+        el.value=library.some(t=>t.id===old)?old:(match?.id||'');
+      }
+      librarySignature=libSig;
+    }
+    updateMatchPlayers(s.teams);
     $('playerStatus').textContent=s.display==='player'?'Карточка игрока в эфире':'Карточка скрыта';
     if(!fansLoaded){$('fansName1').value=s.fans?.name1 || 'Красная машина'; $('fansName2').value=s.fans?.name2 || 'Звезда ЮЗ'; $('fansTeam1').value=s.fans?.team1 ?? 0; $('fansTeam2').value=s.fans?.team2 ?? 0; fansLoaded=true; updateFansPreview();}
     $('fansStatus').textContent=s.display==='fans'?'Болельщики в эфире':'Графика скрыта';
@@ -28,8 +38,8 @@
   async function refresh(){try{const r=await fetch('/api/state',{cache:'no-store'}); if(!r.ok) throw Error(); const s=await r.json(); $('connection').textContent='Пульт подключён'; $('connection').classList.add('on'); if(lastRevision!==s.revision){lastRevision=s.revision;render(s);} }catch{$('connection').textContent='Нет связи с сервером'; $('connection').classList.remove('on');}}
   async function command(action,value){if(busy)return;busy=true;try{if(!token){const r=await fetch('/api/session');token=(await r.json()).token;}const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Quiz-Token':token},body:JSON.stringify({action,value})});const d=await r.json();if(!r.ok){if(r.status===403)token='';throw Error(d.error);}lastRevision=d.revision;render(d);toast('Сохранено');return d;}catch(e){toast(e.message || 'Нет связи с сервером',true);}finally{busy=false;if(state)render(state);}}
   $('applyTeams').onclick=async()=>{const a=$('matchTeam1').value,b=$('matchTeam2').value;if(!a||!b||a===b){toast('Выберите две разные команды',true);return;}const teams={team1:state.team_library.find(t=>t.id===a),team2:state.team_library.find(t=>t.id===b)};if(await command('teams_save',teams)){fansLoaded=false;render(state);}};
-  $('showTournament').onclick=()=>command('tournament_display',true);
-  $('hideTournament').onclick=()=>command('tournament_display',false);
+  $('showMatch').onclick=()=>command('match_display',true);
+  $('hideMatch').onclick=()=>command('match_display',false);
   $('previous').onclick=()=>command('navigate',state.index-1); $('next').onclick=()=>command('navigate',state.index+1); $('reset').onclick=()=>command('reset'); $('reveal').onclick=()=>command('reveal'); $('toggle').onclick=()=>command('visible',!state.visible);
   $('new').onclick=()=>{editing=null;$('questionForm').reset();$('editorTitle').textContent='Новый вопрос';$('title').focus();};
   $('edit').onclick=()=>{const q=state.questions[state.index]; if(!q)return;editing=state.index;$('editorTitle').textContent='Изменить вопрос';$('title').value=q.title;$('options').value=q.options.join('\n');$('correct').value=q.correct;$('title').focus();};
@@ -80,8 +90,28 @@
   clipDrop.addEventListener('drop',e=>uploadClip(e.dataTransfer.files[0]));
   $('clipPlay').onclick=()=>{if(uploadedClip)command('clip_display',uploadedClip);}; $('clipStop').onclick=()=>command('clip_display',false);
   function setTeamPreviewLogo(img,url){img.hidden=!url;if(url)img.src=url;else img.removeAttribute('src');}
+  function updateMatchPlayers(teams){
+    const signature=JSON.stringify(teams);
+    if(signature===teamsSignature)return;
+    teamsSignature=signature;
+    const select=$('playerSelect');
+    const rosters=['team1','team2'].filter(key=>teams?.[key]?.players.length);
+    select.replaceChildren(new Option(rosters.length ? 'Выберите игрока' : 'Выберите команды матча',''));
+    for(const key of rosters){
+      const team=teams[key], group=document.createElement('optgroup');
+      group.label=team.name;
+      team.players.forEach((p,index)=>{
+        const label=`#${p.number} · ${p.name}${p.position ? ' · '+p.position : ''}`;
+        group.append(new Option(label,key+':'+index));
+      });
+      select.append(group);
+    }
+    select.value='';
+    select.disabled=!rosters.length;
+    updatePlayerPreview();
+  }
   function updatePlayerPreview(){
-    const value=$('playerSelect').value, [id,index]=value.split(':'), team=state?.team_library?.find(t=>t.id===id), player=team?.players?.[Number(index)];
+    const value=$('playerSelect').value, [key,index]=value.split(':'), team=state?.teams?.[key], player=team?.players?.[Number(index)];
     const wrap=$('playerPreviewWrap'), photo=$('previewPhoto'), fallback=$('previewFallback');
     wrap.hidden=!value || !player; $('showPlayer').disabled=!value || !player;
     if(!player){photo.removeAttribute('src');return;}
@@ -90,7 +120,7 @@
     if(player.photo_url) photo.src=player.photo_url; else photo.removeAttribute('src');
   }
   $('playerSelect').addEventListener('change',updatePlayerPreview);
-  $('showPlayer').onclick=()=>{const val=$('playerSelect').value;if(!val){toast('Выберите игрока',true);return;}const [library_id,index]=val.split(':');command('player_display',{library_id,index:Number(index)});};
+  $('showPlayer').onclick=()=>{const val=$('playerSelect').value;if(!val){toast('Выберите игрока',true);return;}const [team,index]=val.split(':');command('player_display',{team,index:Number(index)});};
   $('hidePlayer').onclick=()=>command('player_display',false);
   $('showTeam1').onclick=()=>command('roster_display','team1'); $('showTeam2').onclick=()=>command('roster_display','team2'); $('hideRoster').onclick=()=>command('roster_display','none');
   refresh();setInterval(refresh,700);

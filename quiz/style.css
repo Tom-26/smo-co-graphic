@@ -126,32 +126,24 @@
 .table-team-logo{display:inline-block;width:24px;height:24px;vertical-align:middle;margin-right:7px;object-fit:contain}.table-team-logo[hidden]{display:none}
 .roster-player-preview .player-preview{position:relative;inset:auto;transform:none;width:100%;max-width:none;min-height:0;gap:10px;padding:10px;border:1px solid var(--line);border-top:4px solid var(--lime);border-radius:14px;background:#0d0d0d;--accent:var(--lime);box-shadow:none}
 .roster-player-list{display:grid;gap:6px;max-height:320px;overflow:auto}.roster-player-preview{margin-top:16px}.roster-player-preview .primary{margin-top:12px}
-/* Кубок Великого Новгорода: ледяной синий, контрастная спортивная графика. */
-.overlay .roster-graphic,.overlay .tournament-graphic{--accent:#e8f6ff;background:linear-gradient(100deg,rgba(3,13,33,.97) 0%,rgba(4,23,52,.92) 58%,rgba(4,22,49,.86) 100%),url('/cup-background.png') center 48%/cover no-repeat;border:1px solid rgba(185,219,247,.42);border-top:4px solid #e8f6ff;border-radius:18px;box-shadow:0 20px 60px #0008;color:#fff}
-.overlay .roster-top,.overlay .tournament-graphic .roster-top{color:#b9daf3;font-size:13px;letter-spacing:.18em}.overlay .roster-top i{background:#d51330;color:#fff}
-.overlay .roster-graphic h1,.overlay .tournament-graphic h1{font-size:clamp(32px,3vw,54px);letter-spacing:.02em;text-shadow:0 2px 10px #001226}
-.overlay .tournament-graphic .tournament-table td,.overlay .tournament-graphic .standings-table td{background:rgba(11,42,77,.91);border:1px solid rgba(199,225,245,.16);color:#fff;border-radius:10px}
-.overlay .tournament-graphic .tournament-table tr:first-child td,.overlay .tournament-graphic .tournament-table td:first-child,.overlay .tournament-graphic .standings-table tr:first-child td{background:#dceefa;color:#071a35}
-.overlay .tournament-graphic .tournament-table .diagonal{background:#06152b;color:#8099ae}.overlay .tournament-graphic .standings-table td:last-child{color:#fff;font-weight:900}
-.overlay .tournament-graphic .roster-bottom{color:#c5dff2;border-color:rgba(194,224,244,.25)}
 /* Состав: вся команда слева, выбранный игрок крупным планом справа. */
 .overlay .roster-graphic{width:min(1660px,calc(100vw - 100px));max-width:calc(100vw - 100px);padding:28px 36px;overflow:hidden}
 .overlay .roster-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr);gap:28px;align-items:stretch}
 .overlay .roster-players,.overlay .roster-players.roster-large,.overlay .roster-graphic[data-accent] .roster-players.roster-large{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(15,auto);grid-auto-flow:column;align-content:start;gap:5px 8px}
 .overlay .roster-players:not(.roster-large),.overlay .roster-graphic[data-accent] .roster-players.roster-medium{grid-template-rows:repeat(9,auto)}
-.overlay .roster-player{min-height:36px;padding:4px 8px;background:rgba(7,30,59,.9);border:1px solid rgba(166,205,235,.18);border-radius:8px;transition:background .25s,border-color .25s,color .25s}
-.overlay .roster-player-name{color:#eff7ff;font-size:clamp(13px,1vw,19px)}
-.overlay .roster-number{width:36px;height:29px;background:rgba(155,201,233,.13);color:#b7dfff;border-radius:6px}
-.overlay .roster-player.is-active{background:#e9f6ff;border-color:#fff;box-shadow:inset 5px 0 #d41734}
-.overlay .roster-player.is-active .roster-player-name{color:#071b36}.overlay .roster-player.is-active .roster-number{background:#0d315a;color:#fff}
-.overlay .roster-feature{min-width:0;display:flex;flex-direction:column;background:rgba(4,20,43,.86);border:1px solid rgba(190,220,242,.3);border-radius:14px;overflow:hidden}
-.overlay .roster-feature-photo{height:clamp(210px,30vh,340px);display:grid;place-items:center;background:#173253;color:#b8d4eb;font-size:14px;letter-spacing:.18em;overflow:hidden}
+.overlay .roster-player{min-height:36px;padding:4px 8px;background:#171717;border:1px solid #ffffff26;border-radius:8px;transition:background .25s,border-color .25s,color .25s}
+.overlay .roster-player-name{color:#f6f7f5;font-size:clamp(13px,1vw,19px)}
+.overlay .roster-number{width:36px;height:29px;background:#ffffff17;color:var(--lime);border-radius:6px}
+.overlay .roster-player.is-active{background:var(--lime);border-color:#fff;box-shadow:inset 5px 0 #252525}
+.overlay .roster-player.is-active .roster-player-name{color:#151515}.overlay .roster-player.is-active .roster-number{background:#202020;color:#fff}
+.overlay .roster-feature{min-width:0;display:flex;flex-direction:column;background:#151515;border:1px solid #ffffff26;border-radius:14px;overflow:hidden}
+.overlay .roster-feature-photo{height:clamp(210px,30vh,340px);display:grid;place-items:center;background:#202020;color:#b8bbb5;font-size:14px;letter-spacing:.18em;overflow:hidden}
 .overlay .roster-feature-photo img{width:100%;height:100%;object-fit:cover;object-position:center 24%;grid-area:1/1}.overlay .roster-feature-photo span{grid-area:1/1}.overlay .roster-feature-photo [hidden]{display:none}
-.overlay .roster-feature-info{position:relative;padding:22px 25px;border-top:4px solid #d51330;flex:1}
-.overlay .roster-feature-number{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:clamp(42px,4vw,70px);line-height:1;color:#d8edfc}
+.overlay .roster-feature-info{position:relative;padding:22px 25px;border-top:4px solid var(--lime);flex:1}
+.overlay .roster-feature-number{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-size:clamp(42px,4vw,70px);line-height:1;color:var(--lime)}
 .overlay .roster-feature-name{font-family:Impact,'Arial Narrow',Arial,sans-serif;text-transform:uppercase;font-size:clamp(24px,2.4vw,42px);line-height:1.04;letter-spacing:.025em;margin-top:8px;overflow-wrap:anywhere}
-.overlay .roster-feature-position{font-size:clamp(14px,1.2vw,20px);color:#b7d7ee;margin-top:12px;text-transform:uppercase;letter-spacing:.12em}
-.overlay .roster-bottom{color:#c5dff2;border-color:rgba(194,224,244,.25)}.overlay .roster-bottom span:last-child{color:#c5dff2}
+.overlay .roster-feature-position{font-size:clamp(14px,1.2vw,20px);color:#b8bbb5;margin-top:12px;text-transform:uppercase;letter-spacing:.12em}
+.overlay .roster-bottom{color:#b8bbb5;border-color:#ffffff26}.overlay .roster-bottom span:last-child{color:#b8bbb5}
 @media(max-width:800px){.overlay .roster-graphic{width:calc(100vw - 30px);max-width:calc(100vw - 30px);padding:15px}.overlay .roster-layout{grid-template-columns:1.3fr .7fr;gap:8px}.overlay .roster-player{min-height:20px;padding:2px;gap:3px}.overlay .roster-number{width:20px;height:20px;font-size:10px}.overlay .roster-player-name{font-size:9px}.overlay .roster-feature-photo{height:120px}.overlay .roster-feature-info{padding:8px}.overlay .roster-feature-number{font-size:28px}.overlay .roster-feature-name{font-size:17px}.overlay .roster-feature-position{font-size:9px}}
 
 .overlay .roster-feature[hidden]{display:none}
@@ -159,13 +151,13 @@
 /* Фотография игрока целиком; пропорции источника сохраняются. */
 .overlay .roster-feature-photo{height:auto;aspect-ratio:4 / 3;max-height:360px;min-height:0;background:#e8eef3}
 .overlay .roster-feature-photo img{object-fit:contain;object-position:center;min-width:0;min-height:0}
-.overlay .roster-feature-photo #rosterFeatureFallback{width:100%;height:100%;display:grid;place-items:center;background:#173253;color:#b8d4eb}
+.overlay .roster-feature-photo #rosterFeatureFallback{width:100%;height:100%;display:grid;place-items:center;background:#202020;color:#b8bbb5}
 .overlay .roster-feature-photo #rosterFeatureFallback[hidden]{display:none}
 .overlay .roster-feature-photo svg{width:auto;height:78%;max-width:75%}
 @media(max-width:800px){.overlay .roster-feature-photo{height:auto;max-height:160px}}
 .overlay .roster-feature-photo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-/* Прозрачный портрет поверх фирменного тёмно-синего фона карточки. */
-.overlay .roster-feature-photo{background:#173253}
+/* Прозрачный портрет поверх тёмного фона карточки. */
+.overlay .roster-feature-photo{background:#202020}
 /* Эфирные карточки располагаются в нижней части кадра; состав остаётся по центру. */
 .overlay .graphic,.overlay .player-graphic,.overlay .tournament-graphic{top:auto;bottom:6vh;left:50%;transform:translateX(-50%)}
 .overlay .clip-graphic{top:auto;bottom:6vh}
@@ -179,7 +171,7 @@
 .standings-table tr:first-child td{white-space:nowrap;overflow-wrap:normal;padding-left:6px;padding-right:6px}
 /* Белая подложка за вырезанным портретом и контуром игрока. */
 .overlay .roster-feature-photo,.overlay .roster-feature-photo #rosterFeatureFallback{background:#fff}
-.overlay .roster-feature-photo #rosterFeatureFallback{color:#173253}
+.overlay .roster-feature-photo #rosterFeatureFallback{color:#202020}
 /* Вертикальная рамка фотографии внутри карточки обычной ширины. */
 .overlay .roster-feature-photo{width:min(100%,300px);align-self:center;aspect-ratio:3 / 4;max-height:400px}
 @media(max-width:800px){.overlay .roster-feature-photo{width:min(100%,120px);max-height:160px}}
@@ -196,3 +188,12 @@
 .overlay .roster-feature-name{font-size:27px;line-height:1.08;margin-top:6px}
 .overlay .roster-feature-position{font-size:14px;line-height:1.3;margin-top:9px;letter-spacing:.1em}
 @media(max-width:800px){.overlay .roster-layout{grid-template-columns:minmax(0,1fr) 120px;gap:8px}.overlay .roster-feature-info{padding:8px}.overlay .roster-feature-number{font-size:27px}.overlay .roster-feature-name{font-size:16px}.overlay .roster-feature-position{font-size:9px}}
+
+.overlay .roster-graphic[data-accent] .roster-players.roster-three-columns{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(var(--roster-rows),auto)}
+.overlay .match-graphic{width:min(1200px,calc(100vw - 48px))}
+.match-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:24px;margin-top:24px}
+.match-side{display:flex;align-items:center;justify-content:center;gap:18px;text-align:center;min-height:84px;font-size:clamp(16px,3vw,48px);line-height:1.05;overflow-wrap:anywhere}
+.match-side img{width:clamp(36px,6vw,90px);height:clamp(36px,6vw,90px);object-fit:contain;flex-shrink:0}
+.match-side img[hidden]{display:none}
+.match-divider{color:var(--lime);font-size:clamp(20px,3vw,48px)}
+@media(max-width:800px){.match-pair{gap:10px;margin-top:12px}.match-side{flex-direction:column;gap:8px;min-height:0}}

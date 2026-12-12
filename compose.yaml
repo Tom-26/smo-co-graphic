@@ -5,4 +5,12 @@ services:
       - "127.0.0.1:18770:18770"
     volumes:
       - ./quiz/data:/app/quiz/data
+      - ./import:/app/import:ro
+    restart: unless-stopped
+  scoreboard-capsule:
+    build: ./scoreboard-capsule
+    ports:
+      - "127.0.0.1:18771:18771"
+    volumes:
+      - ./scoreboard-capsule/data:/app/data
     restart: unless-stopped

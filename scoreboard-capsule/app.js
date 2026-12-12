@@ -8,7 +8,7 @@
     const board = make('div','scorebug');
     const brand = make('div','bug-brand');
     const brandName = make('b','brand-name','SMO&CO');
-    brand.append(brandName,make('span','live-label','LIVE'));
+    brand.append(brandName);
     const main = make('div','bug-main');
     function side(cls) {
       const el = make('div','bug-team '+cls), logo = make('img','team-logo'), initial = make('span','team-initial'), name = make('span','team-name');
@@ -18,8 +18,8 @@
     const hs = make('span','','0'), sep = make('span','score-sep',':'), as = make('span','','0');
     scores.append(hs,sep,as);
     const timing = make('div','bug-timing'), p = make('span','bug-period','1 ПЕРИОД'), t = make('span','bug-clock','20:00');
-    timing.append(p,t); main.append(home.el,scores,away.el,timing);
-    const caption = make('div','bug-caption'), penaltyBar = make('div','bug-penalties');
+    timing.append(p,t); main.append(home.el,scores,away.el);
+    const penaltyBar = make('div','bug-penalties');
     const penaltyGroups = {};
     for (const side of ['home','away']) {
       const group = make('div','bug-penalty-team '+side);
@@ -33,32 +33,29 @@
       for (const item of penaltyNodes) {
         const remaining = Math.max(0,item.data.remainingMs-elapsed);
         item.row.hidden = remaining <= 0;
-        item.time.textContent = clock(remaining);
+        item.time.textContent = clock(remaining).replace(/^0/, '');
         if (remaining > 0) visible++;
       }
       penaltyBar.hidden = visible === 0;
       for (const group of Object.values(penaltyGroups)) group.hidden = !Array.from(group.children).some(row=>!row.hidden);
     }
-    board.append(brand,main,penaltyBar,caption); parent.append(board);
+    board.append(brand,timing,main,penaltyBar); parent.append(board);
     return {
       update(state, ms) {
         lastState = state; penaltyNodes = [];
         for (const side of ['home','away']) {
           const group = penaltyGroups[side]; group.replaceChildren();
-          group.style.setProperty('--team',state[side].color);
           for (const data of (state.penalties?.[side] || [])) {
             const row=make('div','bug-penalty');
-            const label=make('span','bug-penalty-player', data.player ? '№ '+data.player : 'ШТРАФ');
             const time=make('b','bug-penalty-clock');
-            row.append(label,time); group.append(row); penaltyNodes.push({row,time,data});
+            row.setAttribute('aria-label', 'Удаление');
+            row.append(time); group.append(row); penaltyNodes.push({row,time,data});
           }
         }
         tickPenalties(ms);
-        brandName.textContent = state.brand; caption.textContent = state.caption;
-        caption.hidden = !state.caption;
+        brandName.textContent = state.brand;
         for (const [nodes, data] of [[home,state.home],[away,state.away]]) {
           nodes.name.textContent = data.name;
-          nodes.el.style.setProperty('--team',data.color);
           nodes.initial.textContent = data.name.trim().slice(0,1);
           nodes.logo.hidden = !data.logo; nodes.initial.hidden = !!data.logo;
           if (data.logo && nodes.logo.getAttribute('src') !== data.logo) nodes.logo.src = data.logo;

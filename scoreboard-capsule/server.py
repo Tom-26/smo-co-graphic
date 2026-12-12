@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smo&Co scoreboard. Python 3.9+, standard library, loopback only."""
+"""Smo&Co scoreboard. Python 3.9+, standard library, local Docker publishing."""
 import argparse
 import ipaddress
 import copy
@@ -339,10 +339,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def allowed(self):
         host = self.headers.get('Host', '')
-        if host in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'):
-            return True
-        # Remote control is accepted only through the HTTPS ngrok tunnel started by our launcher.
-        return bool(self.headers.get('X-Forwarded-For') and self.headers.get('X-Forwarded-Proto', '').lower() == 'https')
+        return host in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}')
 
     def headers_out(self, status, mime, length=None):
         self.send_response(status)
@@ -402,10 +399,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {'error': 'Разрешён только localhost'})
         origin = self.headers.get('Origin')
         if origin:
-            forwarded_host = self.headers.get('X-Forwarded-Host', '')
             allowed_origins = {f'http://127.0.0.1:{self.server.server_port}', f'http://localhost:{self.server.server_port}'}
-            if forwarded_host:
-                allowed_origins.update((f'https://{forwarded_host}', f'http://{forwarded_host}'))
             if origin not in allowed_origins:
                 return self.reply(403, {'error': 'Чужой источник'})
         if self.headers.get('X-Scoreboard-Token') != self.server.token:
@@ -430,13 +424,14 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--port', type=int, default=18771)
+    parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--state', type=Path, default=ROOT / 'data' / 'state.json')
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
     server = None
     try:
-        server = Server(('127.0.0.1', args.port), Handler)
+        server = Server((args.host, args.port), Handler)
         store = Store(args.state)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         if server is not None:

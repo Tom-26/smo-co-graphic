@@ -11,6 +11,7 @@ from urllib.parse import urlsplit, unquote
 ROOT = Path(__file__).resolve().parent
 PHOTO_IMPORT = ROOT.parent / 'import' / 'players.json'
 STATE = ROOT / 'data' / 'quiz.json'
+MAX_ROSTER_SIZE = 48
 lock = threading.RLock()
 token = secrets.token_urlsafe(32)
 TEAMS = {key: {'label': f'КОМАНДА {i}', 'name': f'Команда {i}', 'accent': accent, 'players': []} for key, i, accent in [('team1', 1, 'red'), ('team2', 2, 'blue')]}
@@ -58,13 +59,13 @@ def validate_teams(value):
         team = value.get(key)
         if not isinstance(team, dict) or not isinstance(team.get('name'), str) or not 1 <= len(team['name'].strip()) <= 60: raise ValueError('Введите название каждой команды')
         rows = team.get('players')
-        if not isinstance(rows, list) or len(rows) > 30: raise ValueError('Допустимо до 30 игроков в команде')
+        if not isinstance(rows, list) or len(rows) > MAX_ROSTER_SIZE: raise ValueError(f'Допустимо до {MAX_ROSTER_SIZE} игроков в команде')
         players = []
         for p in rows:
             if not isinstance(p, dict) or not isinstance(p.get('name'), str) or not 1 <= len(p['name'].strip()) <= 80: raise ValueError('Проверьте имя игрока')
             if type(p.get('number')) is not int or not 0 <= p['number'] <= 999: raise ValueError('Номер игрока должен быть от 0 до 999')
             position, photo = p.get('position', ''), p.get('photo_url', '')
-            if not isinstance(position, str) or len(position) > 80 or not isinstance(photo, str) or len(photo) > 500 or (photo and not photo.startswith(('https://fhspb.ru/', 'https://rhlspb.ru/'))): raise ValueError('Проверьте позицию и ссылку на фото (fhspb.ru или rhlspb.ru)')
+            if not isinstance(position, str) or len(position) > 80 or not isinstance(photo, str) or len(photo) > 500 or (photo and not (photo.startswith(('https://fhspb.ru/', 'https://rhlspb.ru/')) or re.fullmatch(r'/player-photos/[0-9a-f]{32}\.jpg', photo))): raise ValueError('Проверьте позицию и ссылку на фото')
             players.append({'name': p['name'].strip(), 'number': p['number'], 'position': position.strip(), 'photo_url': photo.strip()})
         logo = team.get('logo_url', '')
         if not isinstance(logo, str) or (logo and not re.fullmatch(r'/logos/[0-9a-f]{32}\.(png|jpg|webp)', logo)): raise ValueError('Некорректный логотип команды')
@@ -161,6 +162,60 @@ def restore_missing_photos(teams, library):
     except (OSError, ValueError, TypeError, AttributeError):
         pass
 
+def import_rosters(saved_library):
+    source = json.loads(PHOTO_IMPORT.read_text(encoding='utf-8-sig'))
+    if not isinstance(source, dict) or not all(isinstance(source.get(key), list) and source[key] for key in ('teams', 'players')):
+        raise ValueError('Ожидаются непустые списки teams и players')
+
+    saved = {team['name'].casefold(): team for team in saved_library}
+    imported = {}
+    for row in source['teams']:
+        name = row.get('team') if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('В списке импорта есть команда без названия')
+        name = name.strip()
+        key = name.casefold()
+        if key in imported:
+            raise ValueError(f'Команда повторяется в списке: {name}')
+        previous = saved.get(key, {})
+        digest = hashlib.sha256(key.encode('utf-8')).hexdigest()[:32]
+        imported[key] = {'id': previous.get('id', 'import_' + digest), 'name': name,
+                         'players': [], 'logo_url': previous.get('logo_url', '')}
+
+    for row in source['players']:
+        if not isinstance(row, dict):
+            raise ValueError('Некорректная строка игрока')
+        if row.get('withdrawn'):
+            continue
+        team_name = row.get('team')
+        key = team_name.strip().casefold() if isinstance(team_name, str) else ''
+        if key not in imported:
+            raise ValueError(f'Команда игрока отсутствует в списке: {team_name}')
+        imported[key]['players'].append({
+            'name': row.get('player_name'), 'number': row.get('number'),
+            'position': row.get('position') or '', 'photo_url': row.get('photo_url') or '',
+        })
+    if any(not team['players'] for team in imported.values()):
+        raise ValueError('У одной или нескольких команд отсутствуют игроки')
+    return validate_library(list(imported.values()))
+
+
+def load_imported_teams(current):
+    library = import_rosters(current['team_library'])
+    by_name = {team['name'].casefold(): team for team in library}
+    teams = {key: by_name.get(team['name'].casefold(), TEAMS[key])
+             for key, team in current['teams'].items()}
+    if current['team_library'] == library and current['teams'] == validate_teams(teams):
+        return current
+    teams = validate_teams(teams)
+    display = current['display']
+    if display in ('match', 'team1', 'team2', 'player'):
+        display = 'none'
+    return {**current, 'team_library': library, 'teams': teams, 'player': None,
+            'display': display, 'fans': {**current['fans'], 'name1': teams['team1']['name'],
+                                         'name2': teams['team2']['name']}}
+
+
 def validate(saved):
     if not isinstance(saved, dict): raise ValueError('Некорректный файл квиза')
     questions = saved.get('questions', [])
@@ -184,8 +239,8 @@ def validate(saved):
     clip = saved.get('clip')
     if not isinstance(clip, dict) or not isinstance(clip.get('file'), str) or not re.fullmatch(r'[0-9a-f]{32}\.(mp4|webm)', clip['file']): clip = None
     display = saved.get('display', 'quiz' if saved.get('visible',False) and questions else 'none')
-    if display not in ('none','quiz','vote','winner','team1','team2','fans','player','clip','tournament'): raise ValueError('Некорректный режим эфира')
-    if display == 'clip': display = 'none'  # Не запускать видео автоматически после перезапуска.
+    if display not in ('none','quiz','vote','winner','team1','team2','fans','player','clip','tournament','match'): raise ValueError('Некорректный режим эфира')
+    if display in ('clip', 'tournament'): display = 'none'
     if display == 'player' and player is None: display = 'none'
     if (display == 'quiz' and not questions) or (display == 'vote' and not vote['players']) or (display == 'winner' and vote['winner'] < 0): display = 'none'
     return {'questions': questions, 'index': index, 'selected': selected, 'revealed': saved.get('revealed',False), 'visible': display == 'quiz', 'revision': 0, 'display': display, 'vote': vote, 'teams': teams, 'fans': fans, 'player': player, 'clip': clip, 'roster_started_at': time.time() if display in ('team1', 'team2') else 0, 'tournament': validate_tournament(saved.get('tournament', DEFAULT_TOURNAMENT)), 'team_library': library}
@@ -207,12 +262,15 @@ def update(body):
                 if state.get('player') and 'library_id' in state['player']:
                     state['player'] = None
                     if state['display'] == 'player': state['display'] = 'none'
-            elif action == 'tournament_save':
-                state['tournament'] = validate_tournament(value)
-            elif action == 'tournament_display':
+            elif action == 'match_display':
                 if type(value) is not bool: raise ValueError('Некорректный режим')
-                if value: state.update(display='tournament', visible=False)
-                elif state['display'] == 'tournament': state['display'] = 'none'
+                if value:
+                    names = [team['name'].casefold() for team in state['teams'].values()]
+                    if len(set(names)) != 2 or any(state['teams'][key]['name'] == team['name'] for key, team in TEAMS.items()):
+                        raise ValueError('Сначала выберите две команды матча')
+                    state.update(display='match', visible=False)
+                elif state['display'] == 'match':
+                    state['display'] = 'none'
             elif action == 'teams_save':
                 state['teams'] = validate_teams(value)
                 state['player'] = None
@@ -336,6 +394,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.output(200,cutout,'image/png')
             except Exception:
                 return self.json(404, {'error':'Не удалось обработать фото'})
+        if path.startswith('/player-photos/'):
+            name = path.removeprefix('/player-photos/')
+            if not re.fullmatch(r'[0-9a-f]{32}\.jpg', name): return self.json(404, {'error':'Фото не найдено'})
+            file = ROOT / 'data' / 'player-photos' / name
+            try: return self.output(200, file.read_bytes(), 'image/jpeg')
+            except OSError: return self.json(404, {'error':'Фото не найдено'})
         if path.startswith('/logos/'):
             name = path.removeprefix('/logos/')
             if not re.fullmatch(r'[0-9a-f]{32}\.(png|jpg|webp)', name): return self.json(404, {'error':'Не найдено'})
@@ -379,11 +443,10 @@ class Handler(BaseHTTPRequestHandler):
                     except (OSError, UnicodeError): name = 'Видео · ' + f.name[:8]
                     rows.append({'file': f.name, 'name': name})
             return self.json(200, rows)
-        if path == '/cup-background.png': return self.output(200, (ROOT / 'cup-background.png').read_bytes(), 'image/png')
         if path == '/api/session': return self.json(200,{'token':token})
         if path == '/api/state':
             with lock: return self.json(200,state)
-        files={'/':'control.html','/control.html':'control.html','/overlay.html':'overlay.html','/style.css':'style.css','/control.js':'control.js','/overlay.js':'overlay.js','/teams.html':'teams.html','/teams.js':'teams.js','/standings.js':'standings.js','/tournament.html':'tournament.html','/tournament.js':'tournament.js','/players.html':'players.html','/players.js':'players.js'}
+        files={'/':'control.html','/control.html':'control.html','/overlay.html':'overlay.html','/style.css':'style.css','/control.js':'control.js','/overlay.js':'overlay.js','/teams.html':'teams.html','/teams.js':'teams.js','/standings.js':'standings.js','/players.html':'players.html','/players.js':'players.js'}
         if path not in files: return self.json(404,{'error':'Не найдено'})
         name=files[path]; return self.output(200,(ROOT/name).read_bytes(),{'html':'text/html','css':'text/css','js':'text/javascript'}[name.rsplit('.',1)[1]]+'; charset=utf-8')
     def do_POST(self):
@@ -431,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != '/api/command': return self.json(404,{'error':'Не найдено'})
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0 < length <= 50000: raise ValueError('Некорректный размер запроса')
+            if not 0 < length <= 8 * 1024 * 1024: raise ValueError('Некорректный размер запроса')
             body=json.loads(self.rfile.read(length)); return self.json(200,update(body))
         except (ValueError,TypeError,KeyError,AttributeError) as e: return self.json(400,{'error':str(e)})
         except OSError: return self.json(500,{'error':'Не удалось сохранить квиз'})
@@ -441,7 +504,15 @@ def main():
     import argparse
     p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8770); p.add_argument('--no-browser',action='store_true'); p.add_argument('--host', default='127.0.0.1'); args=p.parse_args()
     if STATE.exists(): state=validate(json.loads(STATE.read_text(encoding='utf-8')))
-    server=Server((args.host,args.port),Handler); url=f'http://127.0.0.1:{server.server_port}'
+    server=Server((args.host,args.port),Handler)
+    try:
+        imported = load_imported_teams(state)
+        if imported is not state:
+            state = imported
+            persist()
+    except (OSError, ValueError) as error:
+        print(f'Не удалось загрузить составы из {PHOTO_IMPORT}: {error}', flush=True)
+    url=f'http://127.0.0.1:{server.server_port}'
     print(f'Пульт комментатора: {url}/control.html\nИсточник OBS: {url}/overlay.html\nОставьте это окно открытым.',flush=True)
     if not args.no_browser: webbrowser.open(url+'/control.html')
     try: server.serve_forever()

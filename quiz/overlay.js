@@ -16,7 +16,7 @@
     photo.hidden=true;fallback.hidden=false;
     photo.onload=()=>{if(rosterLive && rosterLive.team.players[rosterIndex]===player){photo.hidden=false;fallback.hidden=true;}};
     photo.onerror=()=>{if(rosterLive && rosterLive.team.players[rosterIndex]===player){if(photo.dataset.originalFallback!=='1' && player.photo_url){photo.dataset.originalFallback='1';photo.src=player.photo_url;}else{photo.hidden=true;fallback.hidden=false;}}};
-    photo.dataset.originalFallback='0';if(player.photo_url)photo.src='/api/player-cutout?url='+encodeURIComponent(player.photo_url);else photo.removeAttribute('src');
+    photo.dataset.originalFallback='0';if(player.photo_url)photo.src=player.photo_url.startsWith('/player-photos/') ? player.photo_url : '/api/player-cutout?url='+encodeURIComponent(player.photo_url);else photo.removeAttribute('src');
   }
   async function update(){try{
     const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)return;const s=await r.json();if(s.revision===revision)return;revision=s.revision;
@@ -24,8 +24,14 @@
     const showRoster=mode==='team1'||mode==='team2', showQuiz=mode==='quiz'&&!!q;
     if(!showRoster){rosterLive=null;rosterKey='';rosterIndex=-1;}
     $('graphic').hidden=!(showQuiz||mode==='vote'||mode==='winner'||mode==='fans'); $('rosterGraphic').hidden=!showRoster; $('playerGraphic').hidden=mode!=='player';
-    $('tournamentGraphic').hidden=mode!=='tournament';
-    if(mode==='tournament' && s.tournament){const t=s.tournament, table=$('tournamentTable');table.replaceChildren();const head=table.insertRow();head.insertCell().textContent='Команда';t.names.forEach(n=>appendTeamName(head.insertCell(),n,s.team_library));t.names.forEach((name,i)=>{const row=table.insertRow();appendTeamName(row.insertCell(),name,s.team_library);t.names.forEach((_,j)=>{const cell=row.insertCell();if(i===j){cell.className='diagonal';cell.textContent='—';return;}const winner=t.results[Math.min(i,j)+'-'+Math.max(i,j)];cell.textContent=winner>=0?t.names[winner]:'—';});});renderStandings($('standingsOverlay'),t.names,t.results,t.points_per_win ?? 2,s.team_library);$('standingsRule').textContent='ПОБЕДА: '+(t.points_per_win ?? 2)+' ОЧК. · ПОРАЖЕНИЕ: 0 · ПРИ РАВЕНСТВЕ ОЧКОВ МЕСТО ОБЩЕЕ';}
+    $('matchGraphic').hidden=mode!=='match';
+    if(mode==='match'){
+      for(let i=1;i<=2;i++){
+        const team=s.teams['team'+i];
+        $('matchName'+i).textContent=team.name;
+        setLogo($('matchLogo'+i),team.logo_url);
+      }
+    }
     const video=$('clipVideo'), clipBox=$('clipGraphic');
     if(mode==='clip' && s.clip){
       if(clipPlayId!==s.clip.play_id){clipPlayId=s.clip.play_id;clipBox.hidden=false;video.src='/media/'+s.clip.file;video.currentTime=0;video.play().catch(()=>{clipBox.hidden=true;});}
@@ -49,7 +55,7 @@
         rosterKey=key;rosterIndex=-1;rosterLive={team,started:Number(s.roster_started_at)*1000 || Date.now()};$('rosterFeature').hidden=true;
         setLogo($('rosterTeamLogo'),team.logo_url); $('teamLabel').textContent=team.label; $('teamName').textContent=team.name;
         $('rosterGraphic').dataset.accent=team.accent; $('rosterCount').textContent=team.players.length+' ИГРОКОВ';
-        const list=$('rosterPlayers'); list.classList.toggle('roster-large',team.players.length>18); list.classList.toggle('roster-medium',team.players.length>16 && team.players.length<=18); list.replaceChildren();
+        const list=$('rosterPlayers'); list.classList.toggle('roster-large',team.players.length>18); list.classList.toggle('roster-medium',team.players.length>16 && team.players.length<=18); list.classList.toggle('roster-three-columns',team.players.length>30); list.style.setProperty('--roster-rows',String(Math.ceil(team.players.length/3))); list.replaceChildren();
         team.players.forEach(player=>{const row=document.createElement('div');row.className='roster-player';const number=document.createElement('span');number.className='roster-number';number.textContent=String(player.number).padStart(2,'0');const name=document.createElement('span');name.className='roster-player-name';name.textContent=player.name;row.append(number,name);list.append(row);});
       }
       updateRosterPlayer();

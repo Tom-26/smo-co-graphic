@@ -8,12 +8,12 @@
   function fitPreview() {
     const css = getComputedStyle(preview);
     const width = preview.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
-    preview.firstElementChild.style.transform = 'scale('+Math.min(1,width/890)+')';
+    preview.firstElementChild.style.transform = 'scale('+Math.min(1,width/preview.firstElementChild.offsetWidth)+')';
     fitDraftPreview();
   }
   new ResizeObserver(fitPreview).observe(preview);
   const client = Scoreboard.connect(render, connection);
-  function fitDraftPreview() { const el=$('draftPreviewBoard'); if (el.firstElementChild && el.clientWidth) el.firstElementChild.style.transform='scale('+Math.min(1,el.clientWidth/890)+')'; }
+  function fitDraftPreview() { const el=$('draftPreviewBoard'); if (el.firstElementChild && el.clientWidth) el.firstElementChild.style.transform='scale('+Math.min(1,el.clientWidth/el.firstElementChild.offsetWidth)+')'; }
   new ResizeObserver(fitDraftPreview).observe($('draftPreviewBoard'));
   const commandButtons = () => document.querySelectorAll('[data-score], [data-adjust], #startPause, #resetClock, #period, #toggleVisible, #saveSettings, #newMatch, #exportMatch, #timeForm button, [data-penalty-add], [data-penalty-remove], [data-award]');
   function toast(message, error=false) {
@@ -108,14 +108,14 @@
   function loadDraft(s) {
     draft = JSON.parse(JSON.stringify(s));
     for (const side of ['home','away']) { $(side+'Input').value = s[side].name; $(side+'Color').value = s[side].color; thumb(side); }
-    $('brandInput').value = s.brand; $('captionInput').value = s.caption; $('durationInput').value = Scoreboard.clock(s.durationSec*1000);
+    $('brandInput').value = s.brand; $('durationInput').value = Scoreboard.clock(s.durationSec*1000);
     renderDraft();
   }
   function renderDraft() {
     if (!draft || !client.state) return;
     const state={...client.state};
     for (const side of ['home','away']) state[side]={...client.state[side],...draft[side],name:$(side+'Input').value.trim() || 'Название команды',color:$(side+'Color').value};
-    state.brand=$('brandInput').value; state.caption=$('captionInput').value;
+    state.brand=$('brandInput').value;
     draftBoard.update(state,client.remaining());
     fitDraftPreview();
   }
@@ -155,7 +155,7 @@
     if (!draft) return;
     try {
       const duration=parseTime($('durationInput').value,false);
-      const value={brand:$('brandInput').value,caption:$('captionInput').value,durationSec:duration};
+      const value={brand:$('brandInput').value,caption:client.state.caption,durationSec:duration};
       for (const side of ['home','away']) value[side]={...draft[side],name:$(side+'Input').value.trim(),color:$(side+'Color').value};
       if (!(await send('settings',value))) return;
       dirty=false; loadDraft(client.state); $('settingsHint').textContent='Настройки сохранены'; toast('Настройки матча сохранены');
